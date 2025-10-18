@@ -90,7 +90,7 @@ const videoSrc = computed<string>(() => {
   if (!selected || !selected.key?.trim()) return '';
 
   const safeFileName = encodeURIComponent(selected.key.trim());
-  return `/api/video/hls/${safeFileName}/480p.m3u8`;
+  return `/api/video/hls/${safeFileName}/main.m3u8`;
 });
 
 
@@ -278,6 +278,9 @@ const initHls = async () => {
       
       hls = new Hls({
         enableWorker: true,
+        lowLatencyMode: true,
+        backBufferLength: 90,
+        
       });
 
       hls.loadSource(videoSrc.value);
