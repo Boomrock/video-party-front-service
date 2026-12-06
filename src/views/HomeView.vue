@@ -26,7 +26,9 @@ const roomCode = ref('');
 
 async function getRoomCode() {
   try {
-    const response = await fetch(`http://${import.meta.env.VITE_BASE_URL_ROOM_SERVICE}/room/create`);
+    const roomHost = import.meta.env.VITE_BASE_URL_ROOM_SERVICE;
+    const url = roomHost ? `http://${roomHost}/room/create` : '/api/room/create';
+    const response = await fetch(url);
     if (response.ok) {
       const answer = await response.json();
       roomCode.value = answer.room.key;

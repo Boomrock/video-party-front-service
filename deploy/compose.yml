@@ -1,0 +1,48 @@
+services:
+  room:
+    build: ../../back/room-service
+    working_dir: /data
+    command: ["/root/main"]
+    volumes:
+      - room-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -S -O /dev/null http://127.0.0.1:3000/room/ 2>&1 | grep -q '400 Bad Request'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  video:
+    build: ../../back/video-service
+    working_dir: /data
+    command: ["sh", "-c", "mkdir -p temp && exec /root/main"]
+    volumes:
+      - video-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3030/video/all"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  front:
+    build: ..
+    ports:
+      - "${PARTY_VIDEO_BIND:-127.0.0.1}:${PARTY_VIDEO_PORT:-8080}:80"
+    depends_on:
+      room:
+        condition: service_healthy
+        restart: true
+      video:
+        condition: service_healthy
+        restart: true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/api/video/all"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  room-data:
+  video-data:

@@ -27,6 +27,7 @@
         preload="auto"
         muted="true"
         @loadedmetadata="onVideoLoaded"
+        @emptied="subtitlesReady = false"
         @error="onVideoError"
         @play="onPlay"
         @pause="onPause"
@@ -35,6 +36,12 @@
       >
         Ваш браузер не поддерживает видео тег.
       </video>
+      <VideoSubtitles
+        :key="videoFileName"
+        :file-name="videoFileName"
+        :video="video"
+        :ready="subtitlesReady"
+      />
     </div>
     <div class="placeholder" v-else>
       <p>Введите название видео для воспроизведения</p>
@@ -56,6 +63,7 @@
 <script setup lang="ts">
 import type { Folder, Item } from '@/components/FolderTypes';
 import SearchableSelect from '@/components/SearchableSelect.vue';
+import VideoSubtitles from '@/components/VideoSubtitles.vue';
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import VideoUploader from './VideoUploader.vue';
@@ -72,6 +80,7 @@ const log = ref<{ message: string; timestamp: number }[]>([]);
 
 // Видео
 const video = ref<HTMLVideoElement | null>(null);
+const subtitlesReady = ref(false);
 const currentTime = ref(0);
 const duration = ref(0);
 const showModal = ref<boolean>(false)
@@ -84,12 +93,11 @@ let ws: WebSocket | null = null;
 let timeOut : boolean = false;
 const timeOutTime: number = 30;
 
-// *** videoSrc остается таким же ***
+const videoFileName = computed(() => videoURL.value?.key?.trim() ?? '');
 const videoSrc = computed<string>(() => {
-  const selected = videoURL.value;
-  if (!selected || !selected.key?.trim()) return '';
+  if (!videoFileName.value) return '';
 
-  const safeFileName = encodeURIComponent(selected.key.trim());
+  const safeFileName = encodeURIComponent(videoFileName.value);
   return `/api/video/hls/${safeFileName}/main.m3u8`;
 });
 
@@ -140,7 +148,10 @@ const connect = () => {
     return;
   }
 
-  const wsUrl = `ws://${import.meta.env.VITE_BASE_URL_ROOM_SERVICE}/room/ws?key=${roomCode}`;
+  const roomHost = import.meta.env.VITE_BASE_URL_ROOM_SERVICE;
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsBase = roomHost ? `ws://${roomHost}/room/ws` : `${protocol}//${window.location.host}/api/room/ws`;
+  const wsUrl = `${wsBase}?${new URLSearchParams({ key: roomCode })}`;
   ws = new WebSocket(wsUrl);
 
   ws.onopen = () => {
@@ -239,6 +250,7 @@ const cleanupHls = () => {
 };
 
 const cleanupVideo = () => {
+  subtitlesReady.value = false;
   if (video.value) {
     video.value.pause();
     video.value.src = '';
@@ -340,6 +352,7 @@ const initHls = async () => {
 
 const onVideoLoaded = (event: Event): void => {
   const vid = event.target as HTMLVideoElement;
+  subtitlesReady.value = true;
   duration.value = vid.duration;
   addLog(`📹 Видео загружено (${formatTime(vid.duration)})`);
   if (!hls && video.value?.src) {
@@ -388,7 +401,7 @@ onMounted(async () => {
     const response = await fetch(`/api/video/all`);
     if (response.ok) {
       const data = await response.json();
-      videoList.value = data.map((video: any) => ({
+      videoList.value = (data ?? []).map((video: any) => ({
         Name: "Some Name",
         Items:{
           key: video.FileName,

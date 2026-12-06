@@ -11,6 +11,7 @@ export default defineConfig({
       '/api/room': {
         target: 'http://188.134.88.204:3000',
         changeOrigin: true,
+        ws: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
       '/api/video': {
